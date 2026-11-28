@@ -148,8 +148,26 @@ def hooks_for(mode: str) -> str:
     word with a space, so the next word starts clean.
     """
     if mode == "live":
-        return f'''{TAIL_HELPER}def on_field(kind, state):
+        return f'''{TAIL_HELPER}def _preview(typed, candidates):
+    """The Cyrillic for a word that is being written.
+
+    A word that is being written is shown the way it is spelled, and a
+    candidate that hides a letter is not it: n is a letter, not the word
+    нь, and a word with an apostrophe carries the hard sign it names.
+    """
+    if "'" in typed:
+        return _spell(typed.lower())
+    length = len(typed)
+    for candidate in candidates:
+        if len(candidate) <= length:
+            return candidate
+    return _spell(typed.lower())
+
+
+def on_field(kind, state):
     state["_field"] = kind
+    state["_latin"] = ""
+    state["_written"] = ""
     return state
 
 
@@ -158,18 +176,47 @@ def on_key(key, state):
         return
     if state.get("_field") == "password":
         return
+    if key == " ":
+        state["_latin"] = ""
+        state["_written"] = ""
+        return
+    written = state.get("_written", "")
     word = context()["word"]
-    tail = _tail(word)
-    if not tail or not _ordinary(tail):
+    if written and not word.startswith(written):
+        # The word at the caret is not the one that was being written.
+        state["_latin"] = ""
+        state["_written"] = ""
         return
-    candidates = _candidates(tail.lower())
-    if not candidates:
+    typed = state.get("_latin", "") + key
+    state["_latin"] = typed
+    text = _preview(typed, _candidates(typed.lower()))
+    if not text:
         return
-    replace(len(word), word[: len(word) - len(tail)] + candidates[0])
+    state["_written"] = text
+    replace(len(word), text)
+
+
+def on_backspace(state):
+    typed = state.get("_latin", "")
+    if typed:
+        state["_latin"] = typed[:-1]
+    return state
 
 
 def suggestions(word, state):
-    return []
+    typed = state.get("_latin", "")
+    if not typed:
+        return []
+    candidates = _candidates(typed.lower())
+    if not candidates:
+        return []
+    # The word the field shows comes first, so the bar agrees with it.
+    preview = _preview(typed, candidates)
+    out = [preview]
+    for candidate in candidates:
+        if candidate != preview:
+            out.append(candidate)
+    return out
 
 
 def correct(word, fix, state):
