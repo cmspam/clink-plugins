@@ -256,12 +256,12 @@ def _spell(latin):
         if out:
             previous = out[len(out) - 1]
         if rule == "i":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "и"
         elif rule == "y":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "ы"

@@ -147,6 +147,34 @@ def hooks_for(mode: str) -> str:
     and next-word model read Cyrillic. Spaced does the same and ends the
     word with a space, so the next word starts clean.
     """
+    if mode == "live":
+        return f'''{TAIL_HELPER}def on_field(kind, state):
+    state["_field"] = kind
+    return state
+
+
+def on_key(key, state):
+    if not _wanted(state):
+        return
+    if state.get("_field") == "password":
+        return
+    word = context()["word"]
+    tail = _tail(word)
+    if not tail or not _ordinary(tail):
+        return
+    candidates = _candidates(tail.lower())
+    if not candidates:
+        return
+    replace(len(word), word[: len(word) - len(tail)] + candidates[0])
+
+
+def suggestions(word, state):
+    return []
+
+
+def correct(word, fix, state):
+    return None
+'''
     if mode == "none":
         return '''
 def suggestions(word, state):
@@ -198,7 +226,7 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="plugin file to write")
     parser.add_argument("--limit", type=int, default=6000, help="how many words to carry")
     parser.add_argument("--name", default="Mongolian Latin", help="the name the plugin shows")
-    parser.add_argument("--rewrite", choices=("none", "inline", "spaced"), default="none",
+    parser.add_argument("--rewrite", choices=("none", "inline", "spaced", "live"), default="none",
                         help="rewrite the word as the bar settles, or leave it to the end")
     arguments = parser.parse_args()
 
@@ -279,6 +307,9 @@ def main() -> None:
     latin.append(("y", "IO", 3))
 
     hooks = hooks_for(arguments.rewrite)
+    # The live shape builds the index once, when the plugin starts, so that
+    # the typing path stays light.
+    startup = "_ready()\n    " if arguments.rewrite == "live" else ""
 
     body = f'''
 CYR = "{CYR}"
@@ -510,12 +541,12 @@ def _spell(latin):
         if out:
             previous = out[len(out) - 1]
         if rule == "i":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "и"
         elif rule == "y":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "ы"
@@ -561,7 +592,7 @@ def _ready():
 
 
 def initial():
-    return {{"on": True, "always": False}}
+    {startup}return {{"on": True, "always": False}}
 
 
 def on_language(code, state):

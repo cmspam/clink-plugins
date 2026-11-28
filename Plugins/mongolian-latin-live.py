@@ -1,5 +1,5 @@
 # ---
-# name: Mongolian Latin Inline
+# name: Mongolian Latin Live
 # icon: text.badge.checkmark
 # summary: Type Mongolian in Latin letters and get Cyrillic
 # version: 1.3
@@ -256,12 +256,12 @@ def _spell(latin):
         if out:
             previous = out[len(out) - 1]
         if rule == "i":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "и"
         elif rule == "y":
-            if previous in VOWELS:
+            if out and previous in VOWELS:
                 out = out + "й"
             else:
                 out = out + "ы"
@@ -307,6 +307,7 @@ def _ready():
 
 
 def initial():
+    _ready()
     return {"on": True, "always": False}
 
 
@@ -346,7 +347,6 @@ def _ordinary(word):
     return True
 
 
-
 def _tail(word):
     """The Latin letters at the end of a word, if there are any.
 
@@ -370,29 +370,32 @@ def _tail(word):
     return word[start:end]
 
 
-def suggestions(word, state):
+def on_field(kind, state):
+    state["_field"] = kind
+    return state
+
+
+def on_key(key, state):
     if not _wanted(state):
-        return []
+        return
+    if state.get("_field") == "password":
+        return
+    word = context()["word"]
     tail = _tail(word)
     if not tail or not _ordinary(tail):
-        return []
+        return
     candidates = _candidates(tail.lower())
     if not candidates:
-        return []
+        return
     replace(len(word), word[: len(word) - len(tail)] + candidates[0])
-    return [candidates[0]]
+
+
+def suggestions(word, state):
+    return []
 
 
 def correct(word, fix, state):
-    if not _wanted(state):
-        return None
-    tail = _tail(word)
-    if not tail or not _ordinary(tail):
-        return None
-    candidates = _candidates(tail.lower())
-    if not candidates:
-        return None
-    return word[: len(word) - len(tail)] + candidates[0]
+    return None
 
 DATA = (
     "N6|BA2NA|7M|ENE|Q|BA2GAA|GEJ|L|BOLON|ULS5N|BA2SAN|BOL|IH|NEG|OLON|MONGOL|ON5|H-N|SAR5N|OND|BA2H|BA2DAG|DEER|GESEN|B.G..D|ULS|BOLNO|TER|M.N|TUHA2|HAMGI2N|CAG|BOLSON|-2L|GAZAR|HO9R|TUS|BI|ZASGI2N|T.RI2N|8MAR|BOLOH|TA|BOLJ|BU2|-1D|BA|BID|DAH6|GEDEG|GAZR5N|HARIN|0E|UU|DARGA|SA2N|TALAAR|JILI2N|DARAA|XINE|.MN.|H-NI2|MONGOL5N|AJ|A0Q|ZOHION|ORON|ERH|B-H|A2MGI2N|BU7U|.D.R|HI2J|ARGA|JIL|ZEREG|DUGAAR|DELHI2N|NAR|MANA2|HUUL6|ALBAN|HUULI2N|BIX|T--NI2|AJIL|DEE|BI2|1R.NHI2|HEREGTE2|-R|7U|EDI2N|BUSAD|HU06D|MAX|A0AH|AJL5N|Z-2L|GEH|NER|9STO2|SA8|HI2H|SA2D|BA2J|H-M--S|AJILLAJ|X--|EH|GEED|..RI2N|ODOO|IL--|..R|.ND.R|ER--L|BAGA|HU06|TOM|NEGEN|BAS|I2M|XIG|T.0|BILEE|B-R|GOL|NI2T|MEDEELEL|-NDESNI2|H-RTEL|-NDSEN|B|SANAL|ZARIM|ZASAG|BA20|BUTLUUR|ES0EL|UG|HOT5N|TUHA2N|HEREG|MAXIN|ENEH--|TULD|GER|DAHIN|UDAA|-G|HEDEN|GEHDEE|D|HEMEEN|B-HI2|BUS|DEED|A0SAN|ASUUDAL|HI2SEN|IRSEN|B-REN|.N..D.R|SA2HAN|ARD|MINI2|GIX--N|DUND|ULSAD|BOLOMJTO2|GARU2|BA2DAL|TED|H.R.NG.|DAGUU|NUTGI2N|UUL|AJILLAGAA|BA2LAA|QIN6|UQIR|BI1|-1I2N|-NE|",
